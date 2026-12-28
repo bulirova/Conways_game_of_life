@@ -1,4 +1,4 @@
-﻿const int pocetRadku = 8;
+const int pocetRadku = 8;
 const int pocetSloupcu = 18;
 
 // false = mrtvá buňka, true = živá buňka. Na začátku jsou všechny mrtvé.
@@ -10,6 +10,46 @@ Console.OutputEncoding = System.Text.Encoding.UTF8;
 int kurzorRadek = pocetRadku / 2;
 int kurzorSloupec = pocetSloupcu / 2;
 string okraj = new string('─', pocetSloupcu * 2 + 1);
+
+int SpocitejSousedy(int radek, int sloupec)
+{
+    int pocet = 0;
+    for (int r = radek - 1; r <= radek + 1; r++)
+    {
+        for (int s = sloupec - 1; s <= sloupec + 1; s++)
+        {
+            // Samotná buňka není svým sousedem.
+            if (r == radek && s == sloupec)
+                continue;
+
+            // Mimo pole jsou buňky mrtvé. Protilehlé okraje se nepropojují.
+            if (r < 0 || r >= pocetRadku || s < 0 || s >= pocetSloupcu)
+                continue;
+
+            if (herniPole[r, s])
+                pocet++;
+        }
+    }
+    return pocet;
+}
+
+void DalsiGenerace()
+{
+    // Všechny buňky musí vycházet ze stejného původního pole.
+    bool[,] novePole = new bool[pocetRadku, pocetSloupcu];
+    for (int radek = 0; radek < pocetRadku; radek++)
+    {
+        for (int sloupec = 0; sloupec < pocetSloupcu; sloupec++)
+        {
+            int sousede = SpocitejSousedy(radek, sloupec);
+            if (herniPole[radek, sloupec])
+                novePole[radek, sloupec] = sousede == 2 || sousede == 3;
+            else
+                novePole[radek, sloupec] = sousede == 3;
+        }
+    }
+    herniPole = novePole;
+}
 
 void VykresliBunku(int radek, int sloupec)
 {
@@ -26,6 +66,16 @@ void VykresliBunku(int radek, int sloupec)
     Console.Write(ziva ? "■" : "·");
 }
 
+void VykresliPole()
+{
+    for (int radek = 0; radek < pocetRadku; radek++)
+    {
+        for (int sloupec = 0; sloupec < pocetSloupcu; sloupec++)
+            VykresliBunku(radek, sloupec);
+    }
+}
+
+int generace = 0;
 Console.Clear();
 Console.CursorVisible = false;
 
@@ -40,19 +90,28 @@ try
     Console.WriteLine("└" + okraj + "┘");
     Console.ForegroundColor = ConsoleColor.Cyan;
     Console.WriteLine("  [↑↓←→] Pohyb       [Esc] Konec");
-    Console.Write("  [Mezerník] Změnit buňku");
+    Console.WriteLine("  [Mezerník] Změnit buňku");
+    Console.Write("  [Enter] Další generace");
 
-    for (int radek = 0; radek < pocetRadku; radek++)
-    {
-        for (int sloupec = 0; sloupec < pocetSloupcu; sloupec++)
-            VykresliBunku(radek, sloupec);
-    }
+    VykresliPole();
 
     while (true)
     {
+        Console.SetCursorPosition(2, pocetRadku + 4);
+        Console.ResetColor();
+        Console.Write($"Živí sousedé: {SpocitejSousedy(kurzorRadek, kurzorSloupec)}   Generace: {generace}");
+
         ConsoleKey klavesa = Console.ReadKey(true).Key;
         if (klavesa == ConsoleKey.Escape)
             break;
+
+        if (klavesa == ConsoleKey.Enter)
+        {
+            DalsiGenerace();
+            generace++;
+            VykresliPole();
+            continue;
+        }
 
         int predchoziRadek = kurzorRadek;
         int predchoziSloupec = kurzorSloupec;
@@ -84,6 +143,6 @@ finally
 {
     Console.ResetColor();
     Console.CursorVisible = true;
-    Console.SetCursorPosition(0, pocetRadku + 3);
+    Console.SetCursorPosition(0, pocetRadku + 5);
     Console.WriteLine();
 }
