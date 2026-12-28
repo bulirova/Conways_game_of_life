@@ -76,6 +76,59 @@ void VykresliPole()
 }
 
 int generace = 0;
+int rychlost = 2; // Počet generací za sekundu.
+bool bezi = false;
+long dalsiKrok = 0;
+int stavRadek = pocetRadku + 6; // Dva okraje a čtyři řádky nápovědy.
+
+void VykresliStav()
+{
+    Console.ResetColor();
+    Console.SetCursorPosition(2, stavRadek);
+    Console.Write($"Živí sousedé: {SpocitejSousedy(kurzorRadek, kurzorSloupec)}   Generace: {generace}".PadRight(36));
+    Console.SetCursorPosition(2, stavRadek + 1);
+    Console.Write($"{(bezi ? "Běží" : "Pauza")}   Rychlost: {rychlost} gen/s".PadRight(36));
+}
+
+void NastavRychlost()
+{
+    string vstup = "";
+    string chyba = "Esc zruší zadání.";
+    while (true)
+    {
+        Console.SetCursorPosition(2, stavRadek + 2);
+        Console.Write($"Generací/s (1–10): {vstup}_".PadRight(36));
+        Console.SetCursorPosition(2, stavRadek + 3);
+        Console.ForegroundColor = ConsoleColor.Yellow;
+        Console.Write(chyba.PadRight(36));
+        Console.ResetColor();
+
+        ConsoleKeyInfo znak = Console.ReadKey(true);
+        if (znak.Key == ConsoleKey.Escape)
+            break;
+        if (znak.Key == ConsoleKey.Enter)
+        {
+            if (int.TryParse(vstup, out int cislo) && cislo >= 1 && cislo <= 10)
+            {
+                rychlost = cislo;
+                break;
+            }
+            chyba = "Zadej celé číslo od 1 do 10.";
+            vstup = "";
+        }
+        else if (znak.Key == ConsoleKey.Backspace && vstup.Length > 0)
+            vstup = vstup[..^1];
+        else if (!char.IsControl(znak.KeyChar) && vstup.Length < 12)
+            vstup += znak.KeyChar;
+    }
+
+    for (int i = 2; i <= 3; i++)
+    {
+        Console.SetCursorPosition(2, stavRadek + i);
+        Console.Write(new string(' ', 36));
+    }
+}
+
 Console.Clear();
 Console.CursorVisible = false;
 
@@ -91,33 +144,66 @@ try
     Console.ForegroundColor = ConsoleColor.Cyan;
     Console.WriteLine("  [↑↓←→] Pohyb       [Esc] Konec");
     Console.WriteLine("  [Mezerník] Změnit buňku");
-    Console.Write("  [Enter] Další generace");
+    Console.WriteLine("  [Enter] Další krok  [S] Rychlost");
+    Console.WriteLine("  [P] Start / pauza   [R] Restart");
+
 
     VykresliPole();
+    VykresliStav();
 
     while (true)
     {
-        Console.SetCursorPosition(2, pocetRadku + 4);
-        Console.ResetColor();
-        Console.Write($"Živí sousedé: {SpocitejSousedy(kurzorRadek, kurzorSloupec)}   Generace: {generace}");
+        // Při automatickém běhu nečekáme na stisk klávesy.
+        if (bezi && Environment.TickCount64 >= dalsiKrok)
+        {
+            dalsiKrok = Environment.TickCount64 + 1000 / rychlost;
+            DalsiGenerace();
+            generace++;
+            VykresliPole();
+            VykresliStav();
+        }
+        if (bezi && !Console.KeyAvailable)
+        {
+            Thread.Sleep(10);
+            continue;
+        }
 
         ConsoleKey klavesa = Console.ReadKey(true).Key;
         if (klavesa == ConsoleKey.Escape)
             break;
 
-        if (klavesa == ConsoleKey.Enter)
+        if (klavesa == ConsoleKey.P)
+        {
+            bezi = !bezi;
+            dalsiKrok = Environment.TickCount64 + 1000 / rychlost;
+        }
+        else if (klavesa == ConsoleKey.R)
+        {
+            bezi = false;
+            Array.Clear(herniPole);
+            generace = 0;
+            kurzorRadek = pocetRadku / 2;
+            kurzorSloupec = pocetSloupcu / 2;
+            VykresliPole();
+        }
+        else if (klavesa == ConsoleKey.S)
+        {
+            bezi = false;
+            VykresliStav();
+            NastavRychlost();
+        }
+        else if (!bezi && klavesa == ConsoleKey.Enter)
         {
             DalsiGenerace();
             generace++;
             VykresliPole();
-            continue;
         }
 
         int predchoziRadek = kurzorRadek;
         int predchoziSloupec = kurzorSloupec;
 
 
-        if (klavesa == ConsoleKey.Spacebar)
+        if (!bezi && klavesa == ConsoleKey.Spacebar)
         {
             // Operátor ! obrátí stav vybrané buňky.
             herniPole[kurzorRadek, kurzorSloupec] = !herniPole[kurzorRadek, kurzorSloupec];
@@ -137,12 +223,13 @@ try
             VykresliBunku(predchoziRadek, predchoziSloupec);
 
         VykresliBunku(kurzorRadek, kurzorSloupec);
+        VykresliStav();
     }
 }
 finally
 {
     Console.ResetColor();
     Console.CursorVisible = true;
-    Console.SetCursorPosition(0, pocetRadku + 5);
+    Console.SetCursorPosition(0, stavRadek + 4);
     Console.WriteLine();
 }
