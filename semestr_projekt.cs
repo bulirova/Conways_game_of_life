@@ -33,8 +33,24 @@ int SpocitejSousedy(int radek, int sloupec)
     return pocet;
 }
 
+int generace = 0;
+bool bezi = false;
+int zivych = 0;
+int narozeno = 0;
+int zemrelo = 0;
+string zprava = "";
+
+void VynulujStatistikyKroku()
+{
+    narozeno = 0;
+    zemrelo = 0;
+    zprava = "";
+}
+
 void DalsiGenerace()
 {
+    VynulujStatistikyKroku();
+    zivych = 0;
     // Všechny buňky musí vycházet ze stejného původního pole.
     bool[,] novePole = new bool[pocetRadku, pocetSloupcu];
     for (int radek = 0; radek < pocetRadku; radek++)
@@ -46,9 +62,26 @@ void DalsiGenerace()
                 novePole[radek, sloupec] = sousede == 2 || sousede == 3;
             else
                 novePole[radek, sloupec] = sousede == 3;
+
+            if (novePole[radek, sloupec])
+                zivych++;
+            if (!herniPole[radek, sloupec] && novePole[radek, sloupec])
+                narozeno++;
+            if (herniPole[radek, sloupec] && !novePole[radek, sloupec])
+                zemrelo++;
         }
     }
     herniPole = novePole;
+    generace++;
+
+    // Stejný počet živých buněk nestačí. Nesmí se změnit ani jedna pozice.
+    if (zivych == 0)
+        zprava = zemrelo > 0 ? "Populace vymřela." : "Pole je prázdné.";
+    else if (narozeno == 0 && zemrelo == 0)
+        zprava = "Stabilní obrazec.";
+
+    if (zprava != "")
+        bezi = false;
 }
 
 void VykresliBunku(int radek, int sloupec)
@@ -75,9 +108,9 @@ void VykresliPole()
     }
 }
 
-int generace = 0;
+
 int rychlost = 2; // Počet generací za sekundu.
-bool bezi = false;
+
 long dalsiKrok = 0;
 int stavRadek = pocetRadku + 6; // Dva okraje a čtyři řádky nápovědy.
 
@@ -88,6 +121,10 @@ void VykresliStav()
     Console.Write($"Živí sousedé: {SpocitejSousedy(kurzorRadek, kurzorSloupec)}   Generace: {generace}".PadRight(36));
     Console.SetCursorPosition(2, stavRadek + 1);
     Console.Write($"{(bezi ? "Běží" : "Pauza")}   Rychlost: {rychlost} gen/s".PadRight(36));
+    Console.SetCursorPosition(2, stavRadek + 2);
+    Console.Write($"Živé: {zivych}  Vznik: {narozeno}  Zánik: {zemrelo}".PadRight(36));
+    Console.SetCursorPosition(2, stavRadek + 3);
+    Console.Write(zprava.PadRight(36));
 }
 
 void NastavRychlost()
@@ -96,9 +133,9 @@ void NastavRychlost()
     string chyba = "Esc zruší zadání.";
     while (true)
     {
-        Console.SetCursorPosition(2, stavRadek + 2);
+        Console.SetCursorPosition(2, stavRadek + 4);
         Console.Write($"Generací/s (1–10): {vstup}_".PadRight(36));
-        Console.SetCursorPosition(2, stavRadek + 3);
+        Console.SetCursorPosition(2, stavRadek + 5);
         Console.ForegroundColor = ConsoleColor.Yellow;
         Console.Write(chyba.PadRight(36));
         Console.ResetColor();
@@ -122,7 +159,7 @@ void NastavRychlost()
             vstup += znak.KeyChar;
     }
 
-    for (int i = 2; i <= 3; i++)
+    for (int i = 4; i <= 5; i++)
     {
         Console.SetCursorPosition(2, stavRadek + i);
         Console.Write(new string(' ', 36));
@@ -158,7 +195,6 @@ try
         {
             dalsiKrok = Environment.TickCount64 + 1000 / rychlost;
             DalsiGenerace();
-            generace++;
             VykresliPole();
             VykresliStav();
         }
@@ -175,6 +211,7 @@ try
         if (klavesa == ConsoleKey.P)
         {
             bezi = !bezi;
+            zprava = "";
             dalsiKrok = Environment.TickCount64 + 1000 / rychlost;
         }
         else if (klavesa == ConsoleKey.R)
@@ -182,6 +219,8 @@ try
             bezi = false;
             Array.Clear(herniPole);
             generace = 0;
+            zivych = 0;
+            VynulujStatistikyKroku();
             kurzorRadek = pocetRadku / 2;
             kurzorSloupec = pocetSloupcu / 2;
             VykresliPole();
@@ -195,7 +234,6 @@ try
         else if (!bezi && klavesa == ConsoleKey.Enter)
         {
             DalsiGenerace();
-            generace++;
             VykresliPole();
         }
 
@@ -207,6 +245,8 @@ try
         {
             // Operátor ! obrátí stav vybrané buňky.
             herniPole[kurzorRadek, kurzorSloupec] = !herniPole[kurzorRadek, kurzorSloupec];
+            zivych += herniPole[kurzorRadek, kurzorSloupec] ? 1 : -1;
+            VynulujStatistikyKroku();
         }
 
         // Před každým pohybem zkontrolujeme hranici pole.
@@ -230,6 +270,6 @@ finally
 {
     Console.ResetColor();
     Console.CursorVisible = true;
-    Console.SetCursorPosition(0, stavRadek + 4);
+    Console.SetCursorPosition(0, stavRadek + 6);
     Console.WriteLine();
 }
